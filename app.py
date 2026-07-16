@@ -271,17 +271,13 @@ if execute:
         # ----------------------------
         # Flow condition check
         # ----------------------------
-        if "flow_check" in flow:
+        
 
-            if "flow_check" in flow:
-                current_value = context.get(flow["check"])
-                rule = flow["flow_check"].get(current_value)
-
-            if rule:
-                if rule["process"] == "break":
-                    st.warning(rule["break_message"])
-                    add_progress(rule["break_message"],ERROR)
-                    break
+        if "check" in flow:
+            if flow["check_status_success"]!=context.get(flow["check"]):
+                add_progress(flow["check_status_failed_message"],ERROR)
+                break
+            
 
         command = flow_selected["command"]
         stream = flow_selected.get("stream", False)
@@ -292,6 +288,7 @@ if execute:
         LoopCounter = flow_selected.get("LoopCounter", 1)
         SleepTimmer = flow_selected.get("SleepTimmer", 0)
         terminal = st.empty()
+        showLogs=flow_selected.get("showLogs", True)
 
         if progress_text:
             add_progress(progress_text,RUNNING)
@@ -321,18 +318,19 @@ if execute:
                     if result["search_text"] in line:
                         add_progress(result["success_text"],SUCCESS)
                         if "save_as" in flow:
-                            context[flow["save_as"]]=result["command_status_code"]
+                            context[flow["save_as"]]=result["search_text"]
                         found=True
                         break
 
                 
                 #terminal.code(output, language="bash")
-                output_lines = output[-100:]
-                terminal.code(
-                    output,
-                    language="bash",
-                    height=400
-                )
+                if showLogs:
+                    output_lines = output[-100:]
+                    terminal.code(
+                        output,
+                        language="bash",
+                        height=400
+                    )
                 #time.sleep(2)
                 if found:
                     break
@@ -368,8 +366,9 @@ if execute:
                 if finalResult:
                     output = result
                     if "save_as" in flow:
-                        context[flow["save_as"]]=result_cfg["command_status_code"]
-                    terminal.code(output, language="bash")
+                        context[flow["save_as"]]=finalResult
+                    if showLogs:
+                        terminal.code(output, language="bash")
                     break
                 
 

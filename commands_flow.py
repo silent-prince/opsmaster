@@ -8,11 +8,10 @@ COMMANDS_FLOW = {
                     },
                     {
                         "check": "Liferay_status",
+                        "check_status_success":"inactive",
+                        "check_status_failed_message":"liferay is not in inactive state can not start please check manually",
                         "step": "Start_Server",
-                        "flow_check": {
-                            "liferay_stopped":{"process":"continue"},
-                            "liferay_running":{"process":"break","break_message":"liferay is already running no need to start..."}
-                        }
+                        
                     },
                     {
                         "step": "Liferay_status"
@@ -31,11 +30,10 @@ COMMANDS_FLOW = {
                     },
                     {
                         "check": "Liferay_status",
+                        "check_status_success":"active",
+                        "check_status_failed_message":"liferay is not in active state can not stop please check manually",
                         "step": "Stop_Server",
-                        "flow_check": {
-                            "liferay_running":{"process":"continue"},
-                            "liferay_stopped":{"process":"break","break_message":"liferay is already stopped cant stop again.."}
-                        }
+                        
                     },
                     {
                         "step": "Liferay_status"
@@ -54,11 +52,10 @@ COMMANDS_FLOW = {
                     },
                     {
                         "check": "Liferay_status",
+                        "check_status_success":"active",
+                        "check_status_failed_message":"liferay is not in active state can not stop please check manually",
                         "step": "Restart_Server",
-                        "flow_check": {
-                            "liferay_running":{"process":"continue"},
-                            "liferay_stopped":{"process":"break","break_message":"liferay is stopped can not restart"}
-                        }
+                        
                     },
                     {
                         "step": "Liferay_status"

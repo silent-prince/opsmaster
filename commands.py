@@ -43,24 +43,39 @@ COMMANDS={
         ]
     },
     "Liferay_status": {
-        "command": "service liferay-service status",
+        "command": "systemctl is-active liferay-service",
         "stream": False,
         "sudo": True,
-        "procress_result": [
+        "showLogs":False,
+        "procress_result": [ #important note please keep the small checking word at end because active is iside inactive
+            
             {
-                "search_text": "Active: active (running)",
-                "command_status_code": "liferay_running",
-                "success_text": "🟢 Liferay is running"
+                "search_text": "deactivating",
+                "success_text": " Liferay is deactivating"
             },
             {
-                "search_text": "Active: inactive",
-                "command_status_code": "liferay_stopped",
+                "search_text": "activating",
+                "success_text": " Liferay is activating"
+            },
+            {
+                "search_text": "reloading",
+                "success_text": " Liferay is reloading"
+            },
+            {
+                "search_text": "inactive",
                 "success_text": "🔴 Liferay is stopped"
             },
             {
-                "search_text": "Active: failed",
-                "command_status_code": "liferay_stopped",
+                "search_text": "failed",
                 "success_text": "🔴 Liferay service failed"
+            },
+            {
+                "search_text": "unknown",
+                "success_text": "🔴 Liferay service unknown"
+            },
+            {
+                "search_text": "active",
+                "success_text": "🟢 Liferay is running"
             }
         ],
         "progress_text": " Checking Liferay Status...",
@@ -89,7 +104,7 @@ COMMANDS={
         "sudo": True,
         "procress_result": [
             {
-                "search_text": " ",
+                "search_text": "Filesystem",
                 "success_text": "🟢 fetched disk usage"
             },
             {
@@ -106,7 +121,7 @@ COMMANDS={
         "sudo": True,
         "procress_result": [
             {
-                "search_text": " ",
+                "search_text": "Filesystem",
                 "success_text": "🟢 fetched cpu usage"
             },
             {
