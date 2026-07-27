@@ -10,6 +10,18 @@ SERVICE_STARTING = "STARTING"
 # Terminal
 DEFAULT_TERMINAL = "Waiting for operation..."
 SUCCESS="SUCCESS",
+WAITING="waiting"
+PRE_SUCCESS="PRE_SUCCESS"
+PRE_CHECK="PRE_CHECK"
 WARNING="WARNING",
 ERROR="ERROR"
 RUNNING="RUNNING"
+
+
+START_LIFERAY="start_liferay"
+STOP_LIFERAY="stop_liferay"
+RESTART_LIFERAY="restart_liferay"
+SERVICE_STATUS="service_status"
+NODE_HEALTH="node_health"
+NODE_REGISTER="node_register"
+NODE_DEREGISTER="node_deregister"

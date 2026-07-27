@@ -1,76 +1,45 @@
+from constants import *
+
 COMMANDS_FLOW = {
     "Liferay": {
         "Start Server": {
-           "flow": [
-                    {
-                        "step": "Liferay_status",
-                        "save_as": "Liferay_status"#liferay_running or liferay_stopped
-                    },
-                    {
-                        "check": "Liferay_status",
-                        "check_status_success":"inactive",
-                        "check_status_failed_message":"liferay is not in inactive state can not start please check manually",
-                        "step": "Start_Server",
-                        
-                    },
-                    {
-                        "step": "Liferay_status"
-                    }
-                ],
+            "process":START_LIFERAY,
             "confirm": True,
             "confirm_title": "Start Server",
             "confirm_message": "Are you sure you want to start the Liferay server?",
 
         },
         "Stop Server": {
-            "flow": [
-                    {
-                        "step": "Liferay_status",
-                        "save_as": "Liferay_status"#liferay_running or liferay_stopped
-                    },
-                    {
-                        "check": "Liferay_status",
-                        "check_status_success":"active",
-                        "check_status_failed_message":"liferay is not in active state can not stop please check manually",
-                        "step": "Stop_Server",
-                        
-                    },
-                    {
-                        "step": "Liferay_status"
-                    }
-                ],
+            "process":STOP_LIFERAY,
             "confirm": True,
             "confirm_title": "Stop Server",
             "confirm_message": "Are you sure you want to stop the Liferay server?",
         },
         "Restart Server": {
-            "flow": [
-                    {
-                        
-                        "step": "Liferay_status",
-                        "save_as": "Liferay_status"#liferay_running or liferay_stopped
-                    },
-                    {
-                        "check": "Liferay_status",
-                        "check_status_success":"active",
-                        "check_status_failed_message":"liferay is not in active state can not stop please check manually",
-                        "step": "Restart_Server",
-                        
-                    },
-                    {
-                        "step": "Liferay_status"
-                    }
-                ],
+            "process":RESTART_LIFERAY,
             "confirm": True,
             "confirm_title": "Restart Server",
             "confirm_message": "Are you sure you want to restart the Liferay server?",
         },
         "Service Status": {
-            "flow":[{"step": "Liferay_status"}],
+            "process":SERVICE_STATUS,
             "confirm": False,
         }
     },
-
+    "c2_server":{
+        "node health":{
+            "process":NODE_HEALTH,
+            "load_nodes":True
+        },
+        "node register":{
+            "process":NODE_REGISTER,
+            "load_nodes":True
+        },
+        "node deregister":{
+            "process":NODE_DEREGISTER,
+            "load_nodes":True
+        }
+    },
     "Logs": {
         "Check Errors": {
             "command": "grep ERROR ~/liferay/logs/catalina.out",

@@ -4,8 +4,11 @@ from constants import *
 from commands_flow import COMMANDS_FLOW
 from commands import COMMANDS
 from nodes import NODES
-from dialogs.sudo_dialog import sudo_dialog
 import time
+from liferay_services.start_liferay import start_liferay
+from liferay_services.stop_liferay import stop_liferay
+from liferay_services.status_liferay import status_liferay
+from display_cmd import set_process_box
 # --------------------------
 # Session State
 # --------------------------
@@ -35,7 +38,8 @@ if "sure_execute" not in st.session_state:
     st.session_state.sure_execute = False
 
 if "sudo_password" not in st.session_state:
-    st.session_state.sudo_password = "vikas"
+    st.session_state.sudo_password = None
+
 
 st.set_page_config(
     page_title="OpsMaster",
@@ -70,9 +74,9 @@ with st.container(border=True):
             st.text_input("Username", value=username,disabled=True)
 
         with c4:
-            password="vikas"
-            st.text_input("Password",value=password, type="password",disabled=True)
-            #password = st.text_input("Password", type="password",)
+            #password="vikas"
+            #st.text_input("Password",value=password, type="password",disabled=True)
+            password = st.text_input("Password", type="password",)
 
         with c5:
             st.write("")
@@ -85,9 +89,12 @@ with st.container(border=True):
         if connect:
 
             status, msg = st.session_state.ssh.connect(
-                host,
-                username,
-                password
+                host=NODES[selected_node]["host"],
+                #port=NODES[selected_node]["port"],
+                username=NODES[selected_node]["username"],
+                password=password,
+                #bastion_host=NODES[selected_node]["bastion_host"],
+                #bastion_port=NODES[selected_node]["bastion_port"]
             )
 
             if status:
@@ -95,6 +102,7 @@ with st.container(border=True):
                 st.session_state.connected = True
                 st.session_state.ssh_status = SSH_CONNECTED
                 st.session_state.current_node = selected_node
+                st.session_state.server=NODES[selected_node]["host"]
                 st.rerun()
 
             else:
@@ -102,7 +110,6 @@ with st.container(border=True):
                 st.error(msg)
 
     else:
-
         left, right = st.columns([5,1])
 
         with left:
@@ -122,6 +129,7 @@ with st.container(border=True):
                 st.session_state.sudo_password = None
                 st.session_state.connected = False
                 st.session_state.ssh_status = SSH_DISCONNECTED
+                st.session_state.current_node=None
 
                 st.rerun()
         a, b, _, _ = st.columns([2, 2, 2, 2])
@@ -137,7 +145,6 @@ with st.container(border=True):
                     type="password",
                     key="sudo_pwd"
                 )
-                password_su="vikas"
             with b:
                 st.write("")
                 st.write("")
@@ -161,248 +168,102 @@ with st.container(border=True):
 # ===========================
 # Operations
 # ===========================
-mmm,_=st.columns([5,5])
-left,right,btn,e,e = st.columns([1,1,1,1,1])
+if st.session_state.current_node and st.session_state.sudo_password:
+    mmm,_=st.columns([5,5])
+    left,right,env,cmd_props,extra = st.columns([1,1,1,1,1])
 
-with left:
+    with left:
 
-    category = st.selectbox(
-        "Category",
-        list(COMMANDS_FLOW.keys())
-    )
+        # Get services allowed for selected node
+        node_services = NODES[st.session_state.current_node].get("services", [])
 
-with right:
+        # Filter COMMANDS_FLOW categories
+        available_categories = [
+            category
+            for category in COMMANDS_FLOW.keys()
+            if category.lower() in [service.lower() for service in node_services]
+        ]
 
-    action = st.selectbox(
-        "Action",
-        list(COMMANDS_FLOW[category].keys())
-    )
-selected = COMMANDS_FLOW[category][action]
+        category = st.selectbox(
+            "Category",
+            available_categories
+        )
 
-current_operation = f"{category}:{action}"
-if st.session_state.get("last_operation") != current_operation:
-    st.session_state.last_operation = current_operation
-    st.session_state.sure_execute = False
+    with right:
 
-can_execute = st.session_state.sure_execute if selected.get("confirm", False) else True
-with mmm:
-    if not st.session_state.connected:
-        st.info("🔌 Please connect to a server first.")
-    elif selected.get("sudo", False) and st.session_state.sudo_password is None:
-        st.info("🔑 Please verify your sudo password.")
-    elif not can_execute:
-        st.info("☑️ Please confirm before executing this command.")
-with btn:
-    st.write("")
-    st.write("")
-    execute = st.button(
-        "▶ Execute",
-        use_container_width=True,
-        disabled=(
-            not st.session_state.connected
-            or not can_execute
-            or (
-                selected.get("sudo", False)
-                and st.session_state.sudo_password is None
+        action = st.selectbox(
+            "Action",
+            list(COMMANDS_FLOW[category].keys())
+        )
+    selected = COMMANDS_FLOW[category][action]
+    managed_nodes = NODES[st.session_state.current_node].get("managed_nodes", [])
+    command_extension=None
+    if managed_nodes:
+        command_extension=""
+        with env:
+            envr = st.selectbox(
+                "env",
+                list(managed_nodes.keys())
+            )
+        with cmd_props:
+            cmd_props= st.selectbox(
+                "params",
+                list(managed_nodes.get(envr).keys())
+            )
+        for key,value in managed_nodes.get(envr).get(cmd_props).items():
+            command_extension+=" --"+key+" "+value+" "
+        command_extension+=" --elb "+cmd_props
+    print("command_extension ",command_extension)
+    current_operation = f"{category}:{action}"
+    if st.session_state.get("last_operation") != current_operation:
+        st.session_state.last_operation = current_operation
+        st.session_state.sure_execute = False
+
+    can_execute = st.session_state.sure_execute if selected.get("confirm", False) else True
+    with mmm:
+        if not st.session_state.connected:
+            st.info("🔌 Please connect to a server first.")
+        elif selected.get("sudo", False) and st.session_state.sudo_password is None:
+            st.info("🔑 Please verify your sudo password.")
+        elif not can_execute:
+            st.info("☑️ Please confirm before executing this command.")
+    btn,_,_,_,_ = st.columns([1,1,1,1,1])
+    with btn:
+        st.write("")
+        st.write("")
+        execute = st.button(
+            "▶ Execute",
+            use_container_width=True,
+            disabled=(
+                not st.session_state.connected
+                or not can_execute
+                or (
+                    selected.get("sudo", False)
+                    and st.session_state.sudo_password is None
+                )
             )
         )
-    )
 
-if selected.get("confirm", False):
-    _,_,l,_,_=st.columns([1,1,1,1,1])
-    with l:
-        st.checkbox(
-            selected.get("confirm_message","Confirm execution"),
-            key="sure_execute"
-        )
-        
-# ch1,ch2,_=st.columns([1,1,5])
-# with ch1:
-#     show_errors = st.checkbox(
-#         "Show ERROR",
-#         value=True
-#     )
-# with ch2:
-#     show_warnings = st.checkbox(
-#         "Show WARNING",
-#         value=True
-#     )
-if execute:
-
-    if selected is None:
-        st.stop()
-    sudo = selected.get("sudo", False)
-    if sudo:
-        if st.session_state.sudo_password is None:
+    if selected.get("confirm", False):
+        l,_,_,_,_=st.columns([1,1,1,1,1])
+        with l:
+            st.checkbox(
+                selected.get("confirm_message","Confirm execution"),
+                key="sure_execute"
+            )
+    if execute:
+        if selected is None:
             st.stop()
-    flows = selected.get("flow", [])
-    context = {}
-    process_box = st.empty()
-
-    status_history = []
-    def render_process_box():
-        with process_box.container(border=True):
-            st.markdown("### ⚙️ Ongoing Process")
-            for item in status_history:
-                if item["state"] == WARNING:
-                    st.write(f" {item['text']} 🟡")
-                elif item["state"] == SUCCESS:
-                    st.write(f" {item['text']} ✅")
-                elif item["state"] == ERROR:
-                    st.write(f" {item['text']} ❌")
-                else:
-                    st.write(item['text'])
-    def add_progress(text,state):
-        status_history.append({
-            "text": text,
-            "state": state
-        })
-        render_process_box()
-
-    for flow in flows:
-
-        step = flow["step"]
-
-        flow_selected = COMMANDS.get(step, {})
-        if not flow_selected:
-            st.error(f"Command '{step}' not found.")
-            break
-
-        # ----------------------------
-        # Flow condition check
-        # ----------------------------
-        
-
-        if "check" in flow:
-            if flow["check_status_success"]!=context.get(flow["check"]):
-                add_progress(flow["check_status_failed_message"],ERROR)
-                break
             
-
-        command = flow_selected["command"]
-        stream = flow_selected.get("stream", False)
-        init_command=flow_selected.get("init_command", None)
-        progress_text = flow_selected.get("progress_text", "")
-        process_result = flow_selected.get("procress_result", [])
-        sudo = flow_selected.get("sudo", False)
-        LoopCounter = flow_selected.get("LoopCounter", 1)
-        SleepTimmer = flow_selected.get("SleepTimmer", 0)
-        terminal = st.empty()
-        showLogs=flow_selected.get("showLogs", True)
-
-        if progress_text:
-            add_progress(progress_text,RUNNING)
-
-        output = ""
-
-        # ----------------------------
-        # Stream command
-        # ----------------------------
-        if stream:
-            if init_command:
-                st.session_state.ssh.run(
-                    command=init_command,
-                    sudo=sudo,
-                    sudo_password=st.session_state.sudo_password
-                )
-            found = False
-            for line in st.session_state.ssh.stream(
-                command=command,
-                sudo=sudo,
-                sudo_password=st.session_state.sudo_password
-            ):
-                #print("line ",line)
-                output += line+"\n"
-
-                for result in process_result:
-                    if result["search_text"] in line:
-                        add_progress(result["success_text"],SUCCESS)
-                        if "save_as" in flow:
-                            context[flow["save_as"]]=result["search_text"]
-                        found=True
-                        break
-
-                
-                #terminal.code(output, language="bash")
-                if showLogs:
-                    output_lines = output[-100:]
-                    terminal.code(
-                        output,
-                        language="bash",
-                        height=400
-                    )
-                #time.sleep(2)
-                if found:
-                    break
-                
-
-        # ----------------------------
-        # Normal command
-        # ----------------------------
-        else:
-            if init_command:
-                st.session_state.ssh.run(
-                    command=init_command,
-                    sudo=sudo,
-                    sudo_password=st.session_state.sudo_password
-                )
-            finalResult=None
-            for i in range(LoopCounter):
-                result = st.session_state.ssh.run(
-                    command=command,
-                    sudo=sudo,
-                    sudo_password=st.session_state.sudo_password
-                )
-                if isinstance(result, dict):
-                    result = result.get("stdout") or result.get("stderr", "")
-                
-                for result_cfg in process_result:
-                    if result_cfg["search_text"] in result:
-                        add_progress(result_cfg["success_text"],SUCCESS)
-                        finalResult=result_cfg["search_text"]
-                        break
-                #print("looper here ",result)
-                time.sleep(SleepTimmer)
-                if finalResult:
-                    output = result
-                    if "save_as" in flow:
-                        context[flow["save_as"]]=finalResult
-                    if showLogs:
-                        terminal.code(output, language="bash")
-                    break
-                
-
-                
-
-            
-                    
-
-        # ----------------------------
-        # Save context
-        # ----------------------------
-        # if "save_as" in flow:
-
-        #     value = output.strip().lower()
-
-        #     if "RUNNING" in value:
-        #         context[flow["save_as"]] = "RUNNING"
-        #     elif "STOPPED" in value:
-        #         context[flow["save_as"]] = "STOPPED"
-        #     else:
-        #         context[flow["save_as"]] = value
-        #         st.session_state.terminal = output
-
-            st.session_state.pending_command = None
-
-
-# st.divider()
-
-# st.subheader("Terminal")
-
-# st.code(
-#     st.session_state.terminal,
-#     language="bash"
-# )
-
+        process_box = st.empty()
+        terminal_box=st.empty()
+        set_process_box(process_box,terminal_box)
+        process = selected.get("process", "unknown")
+        if process==START_LIFERAY:
+            start_liferay(st.session_state.sudo_password,st.session_state.ssh)
+        elif process==STOP_LIFERAY:
+            stop_liferay(st.session_state.sudo_password,st.session_state.ssh)  
+        elif process==SERVICE_STATUS:
+            status_liferay(st.session_state.sudo_password,st.session_state.ssh)
 
 
